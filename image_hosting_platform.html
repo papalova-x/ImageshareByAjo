@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreeImageHost - Upload & Share</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .dashed-border { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%239CA3AF' stroke-width='4' stroke-dasharray='10%2c 10' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e"); }
+        .dashed-border-active { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%234F46E5' stroke-width='4' stroke-dasharray='10%2c 10' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e"); }
+        
+        /* Custom Toast & Modal Animation */
+        @keyframes slideIn { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(100%); opacity: 0; } }
+        .toast-enter { animation: slideIn 0.3s ease-out forwards; }
+        .toast-exit { animation: slideOut 0.3s ease-in forwards; }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col animate-fadeIn">
+
+    <header class="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-gray-900">ImgShareByAjo<span class="text-indigo-600">.</span></span>
+            </div>
+            <div class="text-sm text-gray-500 font-medium">
+                Sistem Multi-Upload & Manajemen Riwayat
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow p-4 md:p-8 w-full max-w-5xl mx-auto flex flex-col gap-6">
+        
+        <!-- Upload Card -->
+        <div class="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 md:p-8 transition-all duration-300">
+            <div class="text-center mb-6">
+                <h1 class="text-2xl font-bold text-gray-900 mb-2">Upload Gambar</h1>
+                <p class="text-gray-500 text-sm">Pilih atau jatuhkan hingga <strong class="text-indigo-600">20 foto</strong> sekaligus (Maks 5MB per file)</p>
+            </div>
+
+            <!-- Upload Area -->
+            <div id="drop-zone" class="dashed-border rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors relative min-h-[220px]">
+                <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="image/jpeg, image/png, image/webp" multiple title="">
+                
+                <div id="upload-prompt" class="flex flex-col items-center pointer-events-none">
+                    <div class="w-16 h-16 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center text-2xl mb-4 shadow-sm">
+                        <i class="fa-solid fa-images"></i>
+                    </div>
+                    <p class="font-semibold text-gray-700 mb-1">Drag & drop beberapa foto ke sini</p>
+                    <p class="text-sm text-gray-400">atau klik untuk memilih file (Maks 20)</p>
+                </div>
+
+                <!-- Multiple Preview Area (Grid) -->
+                <div id="preview-container" class="hidden flex-col w-full z-10">
+                    <div class="flex items-center justify-between mb-4 border-b pb-2">
+                        <span id="file-count-badge" class="bg-indigo-100 text-indigo-700 text-xs font-bold px-2.5 py-1 rounded-full">0/20 File</span>
+                        <button id="btn-clear-all" class="text-xs text-red-500 hover:text-red-700 font-semibold flex items-center gap-1">
+                            <i class="fa-solid fa-trash-can"></i> Hapus Semua
+                        </button>
+                    </div>
+                    <!-- Grid of images -->
+                    <div id="preview-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-h-72 overflow-y-auto p-1">
+                        <!-- Preview thumbnails injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Uploading State (Hidden) -->
+            <div id="uploading-state" class="hidden mt-6">
+                <div class="flex justify-between text-sm mb-2 font-medium">
+                    <span id="upload-status-text" class="text-indigo-600 font-semibold">Mengunggah file...</span>
+                    <span id="upload-percentage" class="text-gray-600">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                    <div id="progress-bar" class="bg-indigo-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <p id="upload-step-detail" class="text-xs text-gray-400 mt-2 text-center">Menyiapkan berkas...</p>
+            </div>
+
+            <!-- Result State (Hidden) -->
+            <div id="result-state" class="hidden mt-6 bg-green-50 border border-green-100 rounded-xl p-5">
+                <div class="text-center mb-4">
+                    <div class="w-12 h-12 bg-green-500 text-white rounded-full flex items-center justify-center text-xl mx-auto mb-2 shadow-md">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                    <h3 class="font-bold text-green-800">Semua Gambar Berhasil Di-upload!</h3>
+                    <p class="text-xs text-green-600">Berhasil disimpan di Cloudinary dan dicatat ke Database Supabase.</p>
+                </div>
+                
+                <!-- Action Bulk Copy -->
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs text-gray-500 font-medium">Hasil Tautan:</span>
+                    <button id="btn-copy-all" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 border border-indigo-200 shadow-sm">
+                        <i class="fa-solid fa-copy"></i> Copy Semua Link
+                    </button>
+                </div>
+
+                <!-- Links Container list -->
+                <div id="result-links-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                    <!-- Text inputs for URLs will be dynamically loaded here -->
+                </div>
+                
+                <div class="text-center mt-5">
+                    <button id="btn-upload-more" class="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl font-medium transition-colors shadow-sm">
+                        Upload gambar lain
+                    </button>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <div id="action-container" class="mt-6 hidden">
+                <button id="btn-upload" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md transition-colors flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Mulai Upload (<span id="btn-upload-count">0</span>) Gambar
+                </button>
+            </div>
+        </div>
+
+        <!-- Database / History & Folders Dashboard -->
+        <div class="bg-white rounded-2xl shadow-md border border-gray-100 p-6">
+            <div class="flex flex-col gap-2 mb-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <i class="fa-solid fa-database text-gray-400"></i> Database (Riwayat)
+                    </h2>
+                    <span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-500"></span> Live Connected</span>
+                </div>
+            </div>
+
+            <!-- Two-Column Layout: Left (Folders Manager), Right (Image History Table) -->
+            <div class="flex flex-col lg:flex-row gap-6 mt-4">
+                
+                <!-- Left Sidebar: Folders List -->
+                <div class="w-full lg:w-1/4 shrink-0">
+                    <div class="bg-gray-50 rounded-2xl p-4 border border-gray-200/60 sticky top-24">
+                        <div class="flex items-center justify-between mb-4 pb-2 border-b border-gray-200">
+                            <span class="font-bold text-xs text-gray-500 uppercase tracking-wider">Folder Saya</span>
+                            <button id="btn-create-folder-trigger" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-2 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors">
+                                <i class="fa-solid fa-folder-plus"></i> Baru
+                            </button>
+                        </div>
+                        
+                        <!-- Navigation Folders List -->
+                        <nav id="folders-navigation-list" class="space-y-1 max-h-72 overflow-y-auto pr-1 text-sm">
+                            <!-- Injected dynamically -->
+                        </nav>
+                    </div>
+                </div>
+
+                <!-- Right Pane: Table and Actions toolbar -->
+                <div class="w-full lg:w-3/4 flex flex-col gap-3 min-w-0">
+                    
+                    <!-- History Control Toolbar (Select, Delete Selected, Move Selected, Copy Selected, Delete All) -->
+                    <div id="history-toolbar" class="hidden flex flex-wrap items-center justify-between gap-3 bg-gray-50 p-3 rounded-xl border border-gray-150">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="chk-select-all-history" class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer">
+                            <label for="chk-select-all-history" class="text-xs text-gray-600 font-bold cursor-pointer select-none">Pilih Semua</label>
+                        </div>
+                        <div class="flex items-center flex-wrap gap-2">
+                            <!-- Folder Assignment action -->
+                            <button id="btn-move-selected" class="hidden text-xs bg-white hover:bg-gray-50 text-gray-700 border border-gray-250 px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-folder-open text-indigo-500"></i> Pindahkan ke Folder
+                            </button>
+                            <!-- Copy Selected Links action -->
+                            <button id="btn-copy-selected" class="hidden text-xs bg-white hover:bg-gray-50 text-gray-700 border border-gray-250 px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-copy text-indigo-500"></i> Salin Link Terpilih (<span id="copy-selected-count">0</span>)
+                            </button>
+                            <button id="btn-delete-selected" class="hidden text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can"></i> Hapus Terpilih (<span id="selected-count">0</span>)
+                            </button>
+                            <button id="btn-clear-history-db" class="text-xs bg-gray-100 hover:bg-red-50 hover:text-red-600 border border-gray-200 hover:border-red-150 px-3 py-1.5 rounded-lg font-bold text-gray-600 transition-all flex items-center gap-1">
+                                <i class="fa-solid fa-dumpster"></i> Hapus Semua Riwayat
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Styled Database Table Wrapper -->
+                    <div id="history-table-wrapper" class="hidden overflow-x-auto border border-gray-150 rounded-xl bg-white shadow-sm">
+                        <table class="min-w-full divide-y divide-gray-200 text-left">
+                            <thead class="bg-gray-50/75">
+                                <tr>
+                                    <th scope="col" class="w-12 px-4 py-3"></th>
+                                    <th scope="col" class="px-4 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Gambar & Nama</th>
+                                    <th scope="col" class="px-4 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Folder</th>
+                                    <th scope="col" class="px-4 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Link Gambar</th>
+                                    <th scope="col" class="px-4 py-3 text-xs font-bold text-gray-500 uppercase tracking-wider">Tanggal Upload</th>
+                                    <th scope="col" class="px-4 py-3 class=text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="bg-white divide-y divide-gray-150">
+                                <!-- Table rows injected here dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="text-center text-sm text-gray-400 py-8 italic" id="empty-history">
+                        Memeriksa koneksi database...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Folder Selection Modal -->
+    <div id="folder-select-modal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 mx-4 transform scale-95 transition-all duration-300">
+            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 mb-1">Pindahkan ke Folder</h3>
+            <p class="text-xs text-gray-500 mb-4">Pilih folder tujuan untuk gambar yang Anda seleksi.</p>
+            
+            <div class="space-y-3 mb-6">
+                <label for="select-target-folder" class="block text-xs font-semibold text-gray-500">Pilih Folder:</label>
+                <select id="select-target-folder" class="w-full bg-gray-50 border border-gray-250 text-sm rounded-xl p-2.5 outline-none focus:border-indigo-500">
+                    <!-- Dropdown options injected dynamically -->
+                </select>
+            </div>
+            
+            <div class="flex gap-3 justify-end">
+                <button id="btn-folder-modal-cancel" class="px-4 py-2.5 text-xs font-bold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all">
+                    Batal
+                </button>
+                <button id="btn-folder-modal-confirm" class="px-4 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md hover:shadow-lg transition-all">
+                    Pindahkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Folder Modal -->
+    <div id="create-folder-modal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 mx-4 transform scale-95 transition-all duration-300">
+            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-folder-plus"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 mb-1">Buat Folder Baru</h3>
+            <p class="text-xs text-gray-500 mb-4">Masukkan nama untuk mengelompokkan aset gambar Anda.</p>
+            
+            <div class="space-y-3 mb-6">
+                <input type="text" id="input-new-folder-name" class="w-full bg-gray-50 border border-gray-250 text-sm rounded-xl p-2.5 outline-none focus:border-indigo-500" placeholder="Contoh: Desain Web, Portofolio, dll" maxlength="30">
+            </div>
+            
+            <div class="flex gap-3 justify-end">
+                <button id="btn-create-folder-cancel" class="px-4 py-2.5 text-xs font-bold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all">
+                    Batal
+                </button>
+                <button id="btn-create-folder-confirm" class="px-4 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md hover:shadow-lg transition-all">
+                    Buat Folder
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal (Replacing unsafe browser confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 mx-4 transform scale-95 transition-all duration-300">
+            <div class="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 id="modal-title" class="text-lg font-bold text-gray-900 mb-1">Hapus Data?</h3>
+            <p id="modal-desc" class="text-sm text-gray-500 mb-6">Tindakan ini akan menghapus riwayat terpilih secara permanen dari Supabase. Gambar asli di Cloudinary tidak ikut terhapus.</p>
+            <div class="flex gap-3 justify-end">
+                <button id="btn-modal-cancel" class="px-4 py-2.5 text-xs font-bold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all">
+                    Batal
+                </button>
+                <button id="btn-modal-confirm" class="px-4 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md hover:shadow-lg transition-all">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // DOM Elements
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const previewContainer = document.getElementById('preview-container');
+        const previewGrid = document.getElementById('preview-grid');
+        const fileCountBadge = document.getElementById('file-count-badge');
+        const btnClearAll = document.getElementById('btn-clear-all');
+        
+        const actionContainer = document.getElementById('action-container');
+        const btnUpload = document.getElementById('btn-upload');
+        const btnUploadCount = document.getElementById('btn-upload-count');
+        
+        const uploadingState = document.getElementById('uploading-state');
+        const progressBar = document.getElementById('progress-bar');
+        const uploadPercentage = document.getElementById('upload-percentage');
+        const uploadStatusText = document.getElementById('upload-status-text');
+        const uploadStepDetail = document.getElementById('upload-step-detail');
+        
+        const resultState = document.getElementById('result-state');
+        const resultLinksList = document.getElementById('result-links-list');
+        const btnCopyAll = document.getElementById('btn-copy-all');
+        const btnUploadMore = document.getElementById('btn-upload-more');
+        
+        const historyTableWrapper = document.getElementById('history-table-wrapper');
+        const historyTableBody = document.getElementById('history-table-body');
+        const emptyHistory = document.getElementById('empty-history');
+        const toastContainer = document.getElementById('toast-container');
+        
+        // History Control Toolbar Elements
+        const historyToolbar = document.getElementById('history-toolbar');
+        const chkSelectAllHistory = document.getElementById('chk-select-all-history');
+        const btnDeleteSelected = document.getElementById('btn-delete-selected');
+        const btnMoveSelected = document.getElementById('btn-move-selected');
+        const btnCopySelected = document.getElementById('btn-copy-selected');
+        const selectedCountSpan = document.getElementById('selected-count');
+        const copySelectedCountSpan = document.getElementById('copy-selected-count');
+        const btnClearHistoryDb = document.getElementById('btn-clear-history-db');
+        
+        // Modal Elements
+        const confirmModal = document.getElementById('confirm-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const btnModalCancel = document.getElementById('btn-modal-cancel');
+        const btnModalConfirm = document.getElementById('btn-modal-confirm');
+
+        // Folder Modal Elements
+        const foldersNavList = document.getElementById('folders-navigation-list');
+        const btnCreateFolderTrigger = document.getElementById('btn-create-folder-trigger');
+        const createFolderModal = document.getElementById('create-folder-modal');
+        const inputNewFolderName = document.getElementById('input-new-folder-name');
+        const btnCreateFolderCancel = document.getElementById('btn-create-folder-cancel');
+        const btnCreateFolderConfirm = document.getElementById('btn-create-folder-confirm');
+
+        const folderSelectModal = document.getElementById('folder-select-modal');
+        const selectTargetFolder = document.getElementById('select-target-folder');
+        const btnFolderModalCancel = document.getElementById('btn-folder-modal-cancel');
+        const btnFolderModalConfirm = document.getElementById('btn-folder-modal-confirm');
+
+        // State variables
+        let selectedFiles = []; 
+        let uploadHistory = [];
+        let uploadedUrls = []; 
+        let selectedHistoryIds = []; 
+
+        // Folder & Grouping State
+        let folders = []; // Array of { id, name }
+        let imageFolderMapping = {}; // Key: Supabase Image ID -> Value: Folder ID
+        let currentFolderFilter = 'all'; // 'all', 'uncategorized', or specific folder ID
+
+        // --- Credentials (LIVE) ---
+        const CLOUDINARY_NAME = 'dnw4qmicg';
+        const CLOUDINARY_API_KEY = '798466547215534';
+        const CLOUDINARY_API_SECRET = 'qz97l_t3_AgpBBPohG20R5gyU4g'; 
+        
+        const SUPABASE_URL = 'https://rrspbphcpwfoqmnmgega.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_IxRSDC_9O2bhcG4ox4bbxw_JO6LjF70';
+
+        // --- STREAMING_CHUNK: Setting up Folder & LocalStorage Sync... ---
+        // Load folders and image mappings from LocalStorage
+        function initFoldersAndMappings() {
+            try {
+                const storedFolders = localStorage.getItem('imgshare_folders');
+                const storedMappings = localStorage.getItem('imgshare_mappings');
+                
+                if (storedFolders) {
+                    folders = JSON.parse(storedFolders);
+                } else {
+                    // Seed some default folders for better user experience
+                    folders = [
+                        { id: 'f_proj_a', name: 'Proyek A' },
+                        { id: 'f_portofolio', name: 'Portofolio' }
+                    ];
+                    localStorage.setItem('imgshare_folders', JSON.stringify(folders));
+                }
+                
+                if (storedMappings) {
+                    imageFolderMapping = JSON.parse(storedMappings);
+                }
+            } catch (err) {
+                console.error("Gagal menginisialisasi penyimpanan folder lokal:", err);
+            }
+        }
+
+        function saveFoldersToLocal() {
+            localStorage.setItem('imgshare_folders', JSON.stringify(folders));
+        }
+
+        function saveMappingsToLocal() {
+            localStorage.setItem('imgshare_mappings', JSON.stringify(imageFolderMapping));
+        }
+
+        // Display Alerts
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-gray-800' : 'bg-red-600';
+            const icon = type === 'success' ? '<i class="fa-solid fa-check-circle text-green-400"></i>' : '<i class="fa-solid fa-circle-exclamation text-white"></i>';
+            
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center gap-3 toast-enter max-w-md`;
+            toast.innerHTML = `${icon} <span class="break-all">${message}</span>`;
+            
+            toastContainer.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-enter');
+                toast.classList.add('toast-exit');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        // --- STREAMING_CHUNK: Managing Custom Modals and Triggers... ---
+        let currentModalAction = null; 
+
+        function showConfirmationModal(title, description, onConfirmAction) {
+            modalTitle.textContent = title;
+            modalDesc.textContent = description;
+            currentModalAction = onConfirmAction;
+            
+            confirmModal.classList.remove('hidden');
+            setTimeout(() => {
+                confirmModal.classList.remove('opacity-0');
+                confirmModal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        }
+
+        function hideConfirmationModal() {
+            confirmModal.classList.add('opacity-0');
+            confirmModal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                confirmModal.classList.add('hidden');
+                currentModalAction = null;
+            }, 300);
+        }
+
+        btnModalCancel.addEventListener('click', hideConfirmationModal);
+        btnModalConfirm.addEventListener('click', () => {
+            if (currentModalAction) {
+                currentModalAction();
+            }
+            hideConfirmationModal();
+        });
+
+        // --- Drag & Drop File Upload Management ---
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        const maxSize = 5 * 1024 * 1024; 
+
+        function handleFiles(filesList) {
+            if (!filesList || filesList.length === 0) return;
+
+            let addedCount = 0;
+            let rejectedCount = 0;
+
+            Array.from(filesList).forEach(file => {
+                if (selectedFiles.length >= 20) {
+                    rejectedCount++;
+                    return;
+                }
+
+                if (!allowedTypes.includes(file.type)) {
+                    rejectedCount++;
+                    return;
+                }
+
+                if (file.size > maxSize) {
+                    rejectedCount++;
+                    return;
+                }
+
+                const fileId = 'file_' + Math.random().toString(36).substr(2, 9);
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    selectedFiles.push({
+                        id: fileId,
+                        file: file,
+                        preview: e.target.result
+                    });
+                    
+                    renderPreviews();
+                    updateSelectionUI();
+                };
+                reader.readAsDataURL(file);
+                addedCount++;
+            });
+
+            if (rejectedCount > 0) {
+                showToast(`Ada ${rejectedCount} file yang tidak lolos validasi / melebihi batas 20 foto.`, 'error');
+            }
+        }
+
+        function removeFile(id) {
+            selectedFiles = selectedFiles.filter(item => item.id !== id);
+            renderPreviews();
+            updateSelectionUI();
+        }
+
+        function renderPreviews() {
+            previewGrid.innerHTML = '';
+            
+            selectedFiles.forEach(item => {
+                const thumb = document.createElement('div');
+                thumb.className = 'relative group border border-gray-100 rounded-lg p-1 bg-gray-50 flex flex-col justify-between';
+                thumb.innerHTML = `
+                    <div class="relative w-full aspect-square bg-white rounded overflow-hidden">
+                        <img src="${item.preview}" alt="${item.file.name}" class="w-full h-full object-cover">
+                        <button onclick="event.preventDefault(); removeFile('${item.id}')" class="absolute top-1 right-1 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors">
+                            <i class="fa-solid fa-times text-[10px]"></i>
+                        </button>
+                    </div>
+                    <div class="p-1 min-w-0 mt-1">
+                        <p class="text-[10px] font-semibold text-gray-700 truncate">${item.file.name}</p>
+                        <p class="text-[9px] text-gray-400">${formatBytes(item.file.size)}</p>
+                    </div>
+                `;
+                previewGrid.appendChild(thumb);
+            });
+        }
+
+        function updateSelectionUI() {
+            const count = selectedFiles.length;
+            fileCountBadge.textContent = `${count}/20 File`;
+            btnUploadCount.textContent = count;
+
+            if (count > 0) {
+                uploadPrompt.classList.add('hidden');
+                previewContainer.classList.remove('hidden');
+                previewContainer.classList.add('flex');
+                actionContainer.classList.remove('hidden');
+                dropZone.classList.remove('dashed-border', 'hover:bg-gray-50');
+                dropZone.classList.add('border', 'border-gray-200');
+                fileInput.disabled = true;
+            } else {
+                resetSelection();
+            }
+        }
+
+        function resetSelection() {
+            selectedFiles = [];
+            fileInput.value = '';
+            fileInput.disabled = false;
+            previewGrid.innerHTML = '';
+            
+            uploadPrompt.classList.remove('hidden');
+            previewContainer.classList.add('hidden');
+            previewContainer.classList.remove('flex');
+            actionContainer.classList.add('hidden');
+            
+            dropZone.classList.add('dashed-border', 'hover:bg-gray-50');
+            dropZone.classList.remove('border', 'border-gray-200');
+            dropZone.classList.remove('dashed-border-active');
+            
+            resultState.classList.add('hidden');
+            uploadingState.classList.add('hidden');
+        }
+
+        btnClearAll.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetSelection();
+        });
+
+        // Drag & Drop Listeners
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                if(selectedFiles.length === 0) dropZone.classList.add('dashed-border-active');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.remove('dashed-border-active');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleFiles(files);
+        });
+
+        fileInput.addEventListener('change', function() {
+            handleFiles(this.files);
+        });
+
+        // --- STREAMING_CHUNK: Processing Cloudinary and Supabase uploads... ---
+        async function generateSignature(timestamp, apiSecret) {
+            const str = `timestamp=${timestamp}${apiSecret}`;
+            const encoder = new TextEncoder();
+            const data = encoder.encode(str);
+            const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // Batch Upload logic
+        btnUpload.addEventListener('click', async () => {
+            if (selectedFiles.length === 0) return;
+
+            actionContainer.classList.add('hidden');
+            uploadingState.classList.remove('hidden');
+            uploadedUrls = [];
+
+            const totalFiles = selectedFiles.length;
+            let successCount = 0;
+
+            for (let i = 0; i < totalFiles; i++) {
+                const currentItem = selectedFiles[i];
+                const fileNum = i + 1;
+                
+                const basePercent = Math.round((i / totalFiles) * 100);
+                updateProgress(
+                    basePercent + Math.round((1 / totalFiles) * 20), 
+                    `Mengunggah gambar ke-${fileNum} dari ${totalFiles}...`, 
+                    `Membuat otorisasi Cloudinary untuk: ${currentItem.file.name}`
+                );
+
+                try {
+                    // Upload to Cloudinary
+                    const timestamp = Math.round((new Date).getTime() / 1000);
+                    const signature = await generateSignature(timestamp, CLOUDINARY_API_SECRET);
+
+                    const formData = new FormData();
+                    formData.append('file', currentItem.file);
+                    formData.append('api_key', CLOUDINARY_API_KEY);
+                    formData.append('timestamp', timestamp);
+                    formData.append('signature', signature);
+
+                    updateProgress(
+                        basePercent + Math.round((1 / totalFiles) * 60), 
+                        `Mengunggah gambar ke-${fileNum} dari ${totalFiles}...`, 
+                        `Mengirim data ${currentItem.file.name} ke server Cloudinary`
+                    );
+
+                    const cloudinaryRes = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_NAME}/image/upload`, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!cloudinaryRes.ok) {
+                        const cloudErr = await cloudinaryRes.json().catch(() => ({}));
+                        throw new Error(`Cloudinary Error: ${cloudErr.error?.message || 'Gagal mengupload file ke Cloudinary.'}`);
+                    }
+                    const cloudinaryData = await cloudinaryRes.json();
+                    const secureUrl = cloudinaryData.secure_url;
+
+                    // Log image record in Supabase
+                    updateProgress(
+                        basePercent + Math.round((1 / totalFiles) * 90), 
+                        `Mengunggah gambar ke-${fileNum} dari ${totalFiles}...`, 
+                        `Mencatat data ${currentItem.file.name} ke Database Supabase`
+                    );
+
+                    const supabaseRes = await fetch(`${SUPABASE_URL}/rest/v1/images`, {
+                        method: 'POST',
+                        headers: {
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'return=representation'
+                        },
+                        body: JSON.stringify({
+                            file_name: currentItem.file.name,
+                            url: secureUrl
+                        })
+                    });
+
+                    if (!supabaseRes.ok) {
+                        const supabaseErr = await supabaseRes.json().catch(() => ({}));
+                        let errMsg = supabaseErr.message || 'Gagal menyimpan ke Supabase.';
+                        if (supabaseErr.code === 'PGRST116') errMsg = 'Tabel "images" tidak ditemukan di Supabase. Silakan buat tabel terlebih dahulu.';
+                        throw new Error(`Supabase: ${errMsg}`);
+                    }
+
+                    const savedRecord = await supabaseRes.json();
+                    
+                    // Automatically categorize newly uploaded photos to the current active folder if it's a specific folder
+                    if (currentFolderFilter !== 'all' && currentFolderFilter !== 'uncategorized' && savedRecord && savedRecord[0]) {
+                        imageFolderMapping[savedRecord[0].id] = currentFolderFilter;
+                        saveMappingsToLocal();
+                    }
+
+                    uploadedUrls.push({
+                        name: currentItem.file.name,
+                        url: secureUrl
+                    });
+                    successCount++;
+
+                } catch (error) {
+                    console.error(`Gagal mengunggah file ${currentItem.file.name}:`, error);
+                    showToast(`Gagal mengunggah "${currentItem.file.name}": ${error.message}`, 'error');
+                }
+            }
+
+            if (successCount > 0) {
+                updateProgress(100, 'Selesai!', `Berhasil mengunggah ${successCount} dari ${totalFiles} foto.`);
+                await sleep(600);
+                await fetchHistory();
+                showSuccessState();
+            } else {
+                showToast('Semua proses upload gagal.', 'error');
+                resetSelection();
+            }
+        });
+
+        function updateProgress(percent, status, detail) {
+            progressBar.style.width = `${percent}%`;
+            uploadPercentage.textContent = `${percent}%`;
+            uploadStatusText.textContent = status;
+            uploadStepDetail.textContent = detail;
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function showSuccessState() {
+            uploadingState.classList.add('hidden');
+            dropZone.classList.add('hidden');
+            
+            resultLinksList.innerHTML = '';
+            uploadedUrls.forEach((item, index) => {
+                const itemContainer = document.createElement('div');
+                itemContainer.className = 'flex flex-col gap-1 bg-white p-2.5 rounded-lg border border-gray-100 shadow-sm';
+                itemContainer.innerHTML = `
+                    <div class="flex items-center justify-between text-[11px] text-gray-400 font-medium px-1">
+                        <span class="truncate max-w-[200px]"><i class="fa-regular fa-image"></i> ${item.name}</span>
+                        <span>Link #${index+1}</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        <input type="text" readonly class="flex-grow bg-gray-50 text-xs text-gray-600 px-2 py-1.5 rounded border border-gray-150 outline-none" value="${item.url}">
+                        <button onclick="copySingleUrl(this, '${item.url}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1 shrink-0">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>
+                `;
+                resultLinksList.appendChild(itemContainer);
+            });
+
+            resultState.classList.remove('hidden');
+        }
+
+        window.copySingleUrl = function(button, url) {
+            const textArea = document.createElement("textarea");
+            textArea.value = url;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Link disalin ke clipboard!', 'success');
+                
+                const originalHtml = button.innerHTML;
+                button.innerHTML = '<i class="fa-solid fa-check"></i>';
+                if(button.classList.contains('bg-indigo-600')) {
+                    button.classList.replace('bg-indigo-600', 'bg-green-600');
+                    setTimeout(() => {
+                        button.innerHTML = originalHtml;
+                        button.classList.replace('bg-green-600', 'bg-indigo-600');
+                    }, 1500);
+                } else {
+                    button.classList.add('text-green-500');
+                    setTimeout(() => {
+                        button.innerHTML = originalHtml;
+                        button.classList.remove('text-green-500');
+                    }, 1500);
+                }
+            } catch (err) {
+                showToast('Gagal menyalin link', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        btnCopyAll.addEventListener('click', () => {
+            if (uploadedUrls.length === 0) return;
+            
+            const allLinksString = uploadedUrls.map(item => item.url).join('\n');
+            const textArea = document.createElement("textarea");
+            textArea.value = allLinksString;
+            document.body.appendChild(textArea);
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast('Semua link disalin ke clipboard!', 'success');
+                
+                const originalText = btnCopyAll.innerHTML;
+                btnCopyAll.innerHTML = '<i class="fa-solid fa-circle-check"></i> Berhasil Salin Semua!';
+                btnCopyAll.classList.replace('bg-indigo-50', 'bg-green-100');
+                btnCopyAll.classList.replace('text-indigo-600', 'text-green-700');
+                
+                setTimeout(() => {
+                    btnCopyAll.innerHTML = originalText;
+                    btnCopyAll.classList.replace('bg-green-100', 'bg-indigo-50');
+                    btnCopyAll.classList.replace('text-green-700', 'text-indigo-600');
+                }, 2000);
+            } catch (err) {
+                showToast('Gagal menyalin semua link', 'error');
+            }
+            document.body.removeChild(textArea);
+        });
+
+        btnUploadMore.addEventListener('click', () => {
+            dropZone.classList.remove('hidden');
+            resetSelection();
+            updateProgress(0, 'Menunggu...', '');
+        });
+
+        // --- STREAMING_CHUNK: Managing Database Fetches and Folder Layout Mapping... ---
+        async function fetchHistory() {
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/images?select=*&order=created_at.desc`, {
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`
+                    }
+                });
+
+                if (!res.ok) {
+                    const errPayload = await res.json().catch(() => ({}));
+                    let errMsg = errPayload.message || 'Gagal memuat database.';
+                    if (res.status === 404) errMsg = 'Tabel "images" tidak ditemukan. Silakan buat tabel terlebih dahulu.';
+                    throw new Error(errMsg);
+                }
+                
+                uploadHistory = await res.json();
+                
+                // Clean up mappings for images that no longer exist in database
+                const validIds = uploadHistory.map(img => img.id);
+                Object.keys(imageFolderMapping).forEach(key => {
+                    if (!validIds.includes(key)) {
+                        delete imageFolderMapping[key];
+                    }
+                });
+                saveMappingsToLocal();
+
+                renderFoldersList();
+                renderHistory();
+            } catch (error) {
+                console.error("Catch History Error:", error);
+                emptyHistory.innerHTML = `
+                    <div class="text-left text-xs bg-red-50 text-red-700 p-4 rounded-lg border border-red-200 font-sans space-y-2">
+                        <p class="font-bold flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-base"></i> KONEKSI SUPABASE GAGAL</p>
+                        <p class="font-mono bg-white p-2 rounded border border-red-100 overflow-x-auto">${error.message}</p>
+                        <p class="text-[11px] text-gray-500 mt-1"><b>Langkah Solusi:</b> Pastikan Anda sudah membuat tabel dengan menempelkan kode SQL yang tertera pada kotak biru di atas pada SQL Editor Supabase Anda.</p>
+                    </div>
+                `;
+                historyToolbar.classList.add('hidden');
+                historyTableWrapper.classList.add('hidden');
+            }
+        }
+
+        // --- STREAMING_CHUNK: Rendering Folder Navigation Side Panel... ---
+        // Render the left panel folder options
+        function renderFoldersList() {
+            foldersNavList.innerHTML = '';
+
+            // Calculate Counts
+            const totalCount = uploadHistory.length;
+            const uncategorizedCount = uploadHistory.filter(img => !imageFolderMapping[img.id] || !folders.some(f => f.id === imageFolderMapping[img.id])).length;
+
+            // 1. ALL option
+            const activeAllClass = currentFolderFilter === 'all' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100';
+            const allLi = document.createElement('div');
+            allLi.className = `flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${activeAllClass}`;
+            allLi.onclick = () => selectFolderFilter('all');
+            allLi.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-folder-tree text-xs ${currentFolderFilter === 'all' ? 'text-white' : 'text-gray-400'}"></i>
+                    <span class="font-semibold">Semua Gambar</span>
+                </div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${currentFolderFilter === 'all' ? 'bg-white/20 text-white' : 'bg-gray-200/60 text-gray-500'}">${totalCount}</span>
+            `;
+            foldersNavList.appendChild(allLi);
+
+            // 2. Uncategorized option
+            const activeUncatClass = currentFolderFilter === 'uncategorized' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100';
+            const uncatLi = document.createElement('div');
+            uncatLi.className = `flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${activeUncatClass}`;
+            uncatLi.onclick = () => selectFolderFilter('uncategorized');
+            uncatLi.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <i class="fa-regular fa-folder text-xs ${currentFolderFilter === 'uncategorized' ? 'text-white' : 'text-gray-400'}"></i>
+                    <span class="font-medium">Tanpa Folder</span>
+                </div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${currentFolderFilter === 'uncategorized' ? 'bg-white/20 text-white' : 'bg-gray-200/60 text-gray-500'}">${uncategorizedCount}</span>
+            `;
+            foldersNavList.appendChild(uncatLi);
+
+            // Spacer line
+            const divider = document.createElement('div');
+            divider.className = 'my-2 border-t border-gray-200/60';
+            foldersNavList.appendChild(divider);
+
+            // 3. Render Custom Folders
+            folders.forEach(folder => {
+                const isSelected = currentFolderFilter === folder.id;
+                const activeFolderClass = isSelected ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100';
+                
+                // Calculate folder items count
+                const folderCount = uploadHistory.filter(img => imageFolderMapping[img.id] === folder.id).length;
+
+                const folderDiv = document.createElement('div');
+                folderDiv.className = `flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all group/folder relative ${activeFolderClass}`;
+                folderDiv.onclick = () => selectFolderFilter(folder.id);
+                
+                folderDiv.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0 pr-8">
+                        <i class="fa-solid fa-folder text-xs ${isSelected ? 'text-white' : 'text-indigo-400'} shrink-0"></i>
+                        <span class="font-medium truncate" title="${folder.name}">${folder.name}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-gray-200/60 text-gray-500'}">${folderCount}</span>
+                        <!-- Folder Action options (Rename/Delete icon) displayed on hover -->
+                        <button onclick="event.stopPropagation(); deleteFolderTrigger('${folder.id}', '${folder.name}')" class="hidden group-hover/folder:flex hover:text-red-500 w-5 h-5 rounded items-center justify-center transition-colors text-gray-400" title="Hapus Folder">
+                            <i class="fa-solid fa-xmark text-[11px]"></i>
+                        </button>
+                    </div>
+                `;
+                foldersNavList.appendChild(folderDiv);
+            });
+        }
+
+        // Change filter active state
+        function selectFolderFilter(folderId) {
+            currentFolderFilter = folderId;
+            renderFoldersList();
+            renderHistory();
+        }
+
+        // --- STREAMING_CHUNK: Implementing Folder Creation & Modal Handlers... ---
+        // Folder creation events
+        btnCreateFolderTrigger.addEventListener('click', () => {
+            inputNewFolderName.value = '';
+            createFolderModal.classList.remove('hidden');
+            setTimeout(() => {
+                createFolderModal.classList.remove('opacity-0');
+                createFolderModal.querySelector('div').classList.remove('scale-95');
+                inputNewFolderName.focus();
+            }, 10);
+        });
+
+        btnCreateFolderCancel.addEventListener('click', hideCreateFolderModal);
+
+        function hideCreateFolderModal() {
+            createFolderModal.classList.add('opacity-0');
+            createFolderModal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                createFolderModal.classList.add('hidden');
+            }, 300);
+        }
+
+        btnCreateFolderConfirm.addEventListener('click', () => {
+            const name = inputNewFolderName.value.trim();
+            if (!name) {
+                showToast('Nama folder tidak boleh kosong.', 'error');
+                return;
+            }
+
+            // Generate unique folder ID
+            const folderId = 'folder_' + Math.random().toString(36).substr(2, 9);
+            folders.push({ id: folderId, name: name });
+            saveFoldersToLocal();
+            
+            showToast(`Folder "${name}" berhasil dibuat!`, 'success');
+            hideCreateFolderModal();
+            renderFoldersList();
+        });
+
+        // Trigger Delete Folder
+        function deleteFolderTrigger(folderId, folderName) {
+            showConfirmationModal(
+                'Hapus Folder ini?',
+                `Anda akan menghapus folder "${folderName}". Semua gambar di dalam folder ini tidak akan terhapus, melainkan dikembalikan ke status "Tanpa Folder".`,
+                () => {
+                    // Remove Folder
+                    folders = folders.filter(f => f.id !== folderId);
+                    saveFoldersToLocal();
+
+                    // Dissociate image mappings for this folder
+                    Object.keys(imageFolderMapping).forEach(key => {
+                        if (imageFolderMapping[key] === folderId) {
+                            delete imageFolderMapping[key];
+                        }
+                    });
+                    saveMappingsToLocal();
+
+                    if (currentFolderFilter === folderId) {
+                        currentFolderFilter = 'all';
+                    }
+
+                    showToast(`Folder "${folderName}" berhasil dihapus.`, 'success');
+                    fetchHistory(); // refreshes counters and images list view
+                }
+            );
+        }
+
+        // --- STREAMING_CHUNK: Rendering Dynamic History Table with Filter support... ---
+        // Filter and Render Database History inside Table Grid
+        function renderHistory() {
+            // Reset state selections
+            selectedHistoryIds = [];
+            chkSelectAllHistory.checked = false;
+            updateHistoryToolbar();
+
+            // Filter history list based on current selection
+            let filteredHistory = uploadHistory;
+            if (currentFolderFilter === 'uncategorized') {
+                filteredHistory = uploadHistory.filter(img => !imageFolderMapping[img.id] || !folders.some(f => f.id === imageFolderMapping[img.id]));
+            } else if (currentFolderFilter !== 'all') {
+                filteredHistory = uploadHistory.filter(img => imageFolderMapping[img.id] === currentFolderFilter);
+            }
+
+            if (uploadHistory.length > 0) {
+                emptyHistory.style.display = 'none';
+                historyToolbar.classList.remove('hidden');
+                historyTableWrapper.classList.remove('hidden');
+            } else {
+                emptyHistory.textContent = "Belum ada gambar yang di-upload.";
+                emptyHistory.style.display = 'block';
+                historyToolbar.classList.add('hidden');
+                historyTableWrapper.classList.add('hidden');
+                return;
+            }
+
+            // Adjust display when the current filtered folder is empty
+            if (filteredHistory.length === 0) {
+                historyTableBody.innerHTML = '';
+                emptyHistory.textContent = "Tidak ada gambar di dalam kategori/folder ini.";
+                emptyHistory.style.display = 'block';
+                historyTableWrapper.classList.add('hidden');
+                return;
+            }
+            
+            historyTableBody.innerHTML = '';
+            
+            filteredHistory.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors';
+                
+                let dateStr = 'Baru saja';
+                if (item.created_at) {
+                    dateStr = new Date(item.created_at).toLocaleString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+
+                // Resolve Folder Name Badge
+                const folderId = imageFolderMapping[item.id];
+                const folderObj = folders.find(f => f.id === folderId);
+                let folderBadge = `<span class="inline-flex items-center gap-1 text-[10px] bg-gray-100 text-gray-400 font-semibold px-2 py-0.5 rounded-full select-none">Uncategorized</span>`;
+                if (folderObj) {
+                    folderBadge = `<span class="inline-flex items-center gap-1 text-[10px] bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded-full select-none border border-indigo-100"><i class="fa-solid fa-folder text-[9px]"></i> ${folderObj.name}</span>`;
+                }
+
+                tr.innerHTML = `
+                    <!-- Selection Checkbox -->
+                    <td class="px-4 py-3 whitespace-nowrap text-center">
+                        <input type="checkbox" data-id="${item.id}" onchange="toggleSelectHistoryItem('${item.id}', this.checked)" class="history-item-checkbox w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer">
+                    </td>
+                    <!-- Image Thumbnail & File name -->
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 bg-gray-100 rounded overflow-hidden border border-gray-200 shrink-0">
+                                <img src="${item.url}" alt="${item.file_name}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/100x100?text=Error'">
+                            </div>
+                            <div class="max-w-[130px] sm:max-w-xs">
+                                <p class="text-xs sm:text-sm font-semibold text-gray-800 truncate" title="${item.file_name}">${item.file_name}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <!-- Folder Location Column -->
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        ${folderBadge}
+                    </td>
+                    <!-- Truncated Direct URL Link and copy button -->
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="flex items-center gap-1.5 max-w-[100px] sm:max-w-[150px]">
+                            <span class="text-xs font-mono text-gray-500 truncate select-all" title="${item.url}">${item.url}</span>
+                            <button onclick="copySingleUrl(this, '${item.url}')" class="text-gray-400 hover:text-indigo-600 p-1 rounded transition-colors shrink-0" title="Copy Link">
+                                <i class="fa-regular fa-copy text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
+                    <!-- Timestamp -->
+                    <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-500 font-medium">
+                        ${dateStr}
+                    </td>
+                    <!-- Actions (Open, Delete) -->
+                    <td class="px-4 py-3 whitespace-nowrap text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <a href="${item.url}" target="_blank" class="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-500 hover:text-indigo-600 hover:border-indigo-200 transition-colors shadow-sm" title="Buka Gambar">
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                            </a>
+                            <button onclick="requestDeleteSingle('${item.id}', '${item.file_name}')" class="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center text-red-500 hover:text-white hover:bg-red-500 hover:border-red-500 transition-colors shadow-sm" title="Hapus dari Database">
+                                <i class="fa-regular fa-trash-can text-[10px]"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                historyTableBody.appendChild(tr);
+            });
+        }
+
+        // --- STREAMING_CHUNK: Managing Selection Toolbar Events... ---
+        window.toggleSelectHistoryItem = function(id, isChecked) {
+            if (isChecked) {
+                if (!selectedHistoryIds.includes(id)) {
+                    selectedHistoryIds.push(id);
+                }
+            } else {
+                selectedHistoryIds = selectedHistoryIds.filter(item => item !== id);
+            }
+            
+            const totalCheckboxes = document.querySelectorAll('.history-item-checkbox').length;
+            chkSelectAllHistory.checked = (selectedHistoryIds.length === totalCheckboxes);
+            
+            updateHistoryToolbar();
+        }
+
+        chkSelectAllHistory.addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('.history-item-checkbox');
+            selectedHistoryIds = [];
+            
+            checkboxes.forEach(cb => {
+                cb.checked = this.checked;
+                const itemId = cb.getAttribute('data-id');
+                if (this.checked && itemId) {
+                    selectedHistoryIds.push(itemId);
+                }
+            });
+            
+            updateHistoryToolbar();
+        });
+
+        function updateHistoryToolbar() {
+            const count = selectedHistoryIds.length;
+            selectedCountSpan.textContent = count;
+            if (copySelectedCountSpan) {
+                copySelectedCountSpan.textContent = count;
+            }
+            
+            if (count > 0) {
+                btnDeleteSelected.classList.remove('hidden');
+                btnMoveSelected.classList.remove('hidden');
+                btnCopySelected.classList.remove('hidden');
+            } else {
+                btnDeleteSelected.classList.add('hidden');
+                btnMoveSelected.classList.add('hidden');
+                btnCopySelected.classList.add('hidden');
+            }
+        }
+
+        // --- STREAMING_CHUNK: Implementing Bulk Move Selected Images To Folder... ---
+        // Move images to target folder events
+        btnMoveSelected.addEventListener('click', () => {
+            if (selectedHistoryIds.length === 0) return;
+
+            // Load options into dropdown
+            selectTargetFolder.innerHTML = '';
+            
+            // Add default option (Uncategorized / No Folder)
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = 'none';
+            defaultOpt.textContent = 'Tanpa Folder (Keluarkan)';
+            selectTargetFolder.appendChild(defaultOpt);
+
+            // Add Custom Folders options
+            folders.forEach(f => {
+                const opt = document.createElement('option');
+                opt.value = f.id;
+                opt.textContent = f.name;
+                selectTargetFolder.appendChild(opt);
+            });
+
+            folderSelectModal.classList.remove('hidden');
+            setTimeout(() => {
+                folderSelectModal.classList.remove('opacity-0');
+                folderSelectModal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        });
+
+        btnFolderModalCancel.addEventListener('click', hideFolderSelectModal);
+
+        function hideFolderSelectModal() {
+            folderSelectModal.classList.add('opacity-0');
+            folderSelectModal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                folderSelectModal.classList.add('hidden');
+            }, 300);
+        }
+
+        btnFolderModalConfirm.addEventListener('click', () => {
+            const target = selectTargetFolder.value;
+            const count = selectedHistoryIds.length;
+
+            selectedHistoryIds.forEach(imgId => {
+                if (target === 'none') {
+                    delete imageFolderMapping[imgId];
+                } else {
+                    imageFolderMapping[imgId] = target;
+                }
+            });
+
+            saveMappingsToLocal();
+            showToast(`Berhasil memindahkan ${count} gambar ke folder tujuan.`, 'success');
+            hideFolderSelectModal();
+            fetchHistory(); // refreshes table list view and sidebar counter
+        });
+
+        // --- STREAMING_CHUNK: Implementing Copy Selected Links... ---
+        btnCopySelected.addEventListener('click', () => {
+            if (selectedHistoryIds.length === 0) return;
+
+            const selectedUrls = uploadHistory
+                .filter(item => selectedHistoryIds.includes(item.id))
+                .map(item => item.url)
+                .join('\n');
+
+            const textArea = document.createElement("textarea");
+            textArea.value = selectedUrls;
+            document.body.appendChild(textArea);
+            textArea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast(`${selectedHistoryIds.length} link berhasil disalin ke clipboard!`, 'success');
+
+                const originalHtml = btnCopySelected.innerHTML;
+                btnCopySelected.innerHTML = '<i class="fa-solid fa-circle-check text-green-500"></i> Disalin!';
+                btnCopySelected.classList.replace('text-gray-700', 'text-green-700');
+                btnCopySelected.classList.add('bg-green-50');
+
+                setTimeout(() => {
+                    btnCopySelected.innerHTML = originalHtml;
+                    btnCopySelected.classList.replace('text-green-700', 'text-gray-700');
+                    btnCopySelected.classList.remove('bg-green-50');
+                }, 1500);
+            } catch (err) {
+                showToast('Gagal menyalin link terpilih', 'error');
+            }
+            document.body.removeChild(textArea);
+        });
+
+        // --- STREAMING_CHUNK: Handling Database Delete API calls... ---
+        // 1. Delete single item
+        window.requestDeleteSingle = function(id, fileName) {
+            showConfirmationModal(
+                'Hapus Gambar ini?',
+                `Anda akan menghapus "${fileName}" dari database riwayat. Tindakan ini tidak menghapus gambar asli di Cloudinary.`,
+                async () => {
+                    try {
+                        const res = await fetch(`${SUPABASE_URL}/rest/v1/images?id=eq.${id}`, {
+                            method: 'DELETE',
+                            headers: {
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': `Bearer ${SUPABASE_KEY}`
+                            }
+                        });
+
+                        if (!res.ok) throw new Error('Gagal menghapus gambar dari Supabase.');
+                        
+                        // Clean up mappings
+                        delete imageFolderMapping[id];
+                        saveMappingsToLocal();
+
+                        showToast('Gambar berhasil dihapus dari riwayat.', 'success');
+                        await fetchHistory();
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                }
+            );
+        }
+
+        // 2. Delete selected items
+        btnDeleteSelected.addEventListener('click', () => {
+            if (selectedHistoryIds.length === 0) return;
+            const count = selectedHistoryIds.length;
+            
+            showConfirmationModal(
+                `Hapus ${count} Gambar Terpilih?`,
+                `Anda yakin ingin menghapus ${count} gambar yang ditandai dari database?`,
+                async () => {
+                    try {
+                        const idsFilter = selectedHistoryIds.join(',');
+                        const res = await fetch(`${SUPABASE_URL}/rest/v1/images?id=in.(${idsFilter})`, {
+                            method: 'DELETE',
+                            headers: {
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': `Bearer ${SUPABASE_KEY}`
+                            }
+                        });
+
+                        if (!res.ok) throw new Error('Gagal menghapus beberapa data dari Supabase.');
+                        
+                        // Clean up mappings
+                        selectedHistoryIds.forEach(id => {
+                            delete imageFolderMapping[id];
+                        });
+                        saveMappingsToLocal();
+
+                        showToast(`${count} gambar berhasil dihapus dari riwayat.`, 'success');
+                        await fetchHistory();
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                }
+            );
+        });
+
+        // 3. Clear all database history
+        btnClearHistoryDb.addEventListener('click', () => {
+            showConfirmationModal(
+                'Kosongkan Seluruh Riwayat?',
+                'PERINGATAN: Semua riwayat gambar di database Anda akan dihapus secara total dan permanen.',
+                async () => {
+                    try {
+                        const res = await fetch(`${SUPABASE_URL}/rest/v1/images?id=not.is.null`, {
+                            method: 'DELETE',
+                            headers: {
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': `Bearer ${SUPABASE_KEY}`
+                            }
+                        });
+
+                        if (!res.ok) throw new Error('Gagal mengosongkan database.');
+                        
+                        // Clean mappings entirely
+                        imageFolderMapping = {};
+                        saveMappingsToLocal();
+
+                        showToast('Seluruh riwayat database berhasil dibersihkan.', 'success');
+                        await fetchHistory();
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                }
+            );
+        });
+        
+        // --- System Initializer ---
+        initFoldersAndMappings();
+        fetchHistory();
+    </script>
+</body>
+</html>
